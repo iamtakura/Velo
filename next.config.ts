@@ -9,9 +9,15 @@ const withPWA = withPWAInit({
   skipWaiting: true,
 });
 
+const isGithubActions = process.env.GITHUB_ACTIONS === "true";
+
 const nextConfig: NextConfig = {
-  output: "export",
-  basePath: "/Velo",
+  ...(isGithubActions
+    ? {
+        output: "export",
+        basePath: "/Velo",
+      }
+    : {}),
   images: {
     unoptimized: true,
   },
