@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { supabase } from "@/lib/supabase";
 
 export default function VeloOnboarding() {
   const [step, setStep] = useState(1);
@@ -10,6 +11,28 @@ export default function VeloOnboarding() {
   const [incomeAmount, setIncomeAmount] = useState("");
   const [incomeFrequency, setIncomeFrequency] = useState("Month");
   
+  const handleGoogleSignIn = async () => {
+    // 1. Save onboarding data to localStorage
+    const pendingData = {
+      goalName,
+      goalAmount: parseFloat(goalAmount) || 0,
+      incomeAmount: parseFloat(incomeAmount) || 0,
+      incomeFrequency,
+    };
+    localStorage.setItem("velo_onboarding_pending_data", JSON.stringify(pendingData));
+
+    // 2. Trigger Supabase Google OAuth sign in
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
+    if (error) {
+      console.error("Error signing in with Google:", error.message);
+    }
+  };
+
   // Reciprocity Calculation: Calculate weeks to hit goal based on a default 20% savings rate
   const calculateWeeks = () => {
     const weeklyIncome = incomeFrequency === "Month" 
@@ -157,7 +180,10 @@ export default function VeloOnboarding() {
             </p>
 
             <div className="flex flex-col gap-4">
-              <button className="bg-emerald-400 text-zinc-950 text-xl font-bold py-5 rounded-2xl w-full">
+              <button
+                onClick={handleGoogleSignIn}
+                className="bg-emerald-400 text-zinc-950 text-xl font-bold py-5 rounded-2xl w-full active:scale-[0.98] transition-transform"
+              >
                 Save My Plan (Google)
               </button>
               <button className="bg-zinc-800 text-slate-200 text-xl font-bold py-5 rounded-2xl w-full">

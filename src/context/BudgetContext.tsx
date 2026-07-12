@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { get, set } from "idb-keyval";
 import { addToSyncQueue, flushSyncQueue, SyncItem } from "@/lib/syncEngine";
+import { supabase } from "@/lib/supabase";
 
 export interface Transaction {
   id: string;
@@ -66,7 +67,42 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       // Initial Sync Flush
       triggerSync();
     }
+
+    async function hydrateOnboardingData() {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+
+        const pendingDataStr = localStorage.getItem("velo_onboarding_pending_data");
+        if (pendingDataStr) {
+          const data = JSON.parse(pendingDataStr);
+          
+          // Hydrate dynamic goal and user data to Supabase
+          const { error: userError } = await supabase.from("users").upsert({
+            id: session.user.id,
+            email: session.user.email,
+            income_amount: data.incomeAmount,
+            income_frequency: data.incomeFrequency,
+          });
+          if (userError) console.error("Error hydrating user profile:", userError.message);
+
+          const { error: goalError } = await supabase.from("goals").insert({
+            user_id: session.user.id,
+            name: data.goalName,
+            amount: data.goalAmount,
+          });
+          if (goalError) console.error("Error hydrating goal:", goalError.message);
+
+          localStorage.removeItem("velo_onboarding_pending_data");
+          console.log("Onboarding data successfully hydrated to Supabase!");
+        }
+      } catch (e) {
+        console.error("Failed to hydrate pending onboarding data:", e);
+      }
+    }
+
     loadLocalData();
+    hydrateOnboardingData();
 
     // 2. Setup online sync trigger listener
     if (typeof window !== "undefined") {
